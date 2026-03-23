@@ -1,56 +1,16 @@
 package com.minelittlepony.common.event;
 
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.EventFactory;
-import net.minecraft.client.texture.NativeImage;
+import com.mojang.blaze3d.platform.NativeImage;
+
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public interface SkinFilterCallback {
     int VANILLA_SKIN_WIDTH = 64;
     int VANILLA_SKIN_HEIGHT = 64;
     int OLD_VANILLA_SKIN_HEIGHT = 32;
 
-    Event<SkinFilterCallback> EVENT = EventFactory.createArrayBacked(SkinFilterCallback.class, listeners -> {
-        return new SkinFilterCallback() {
-            @Override
-            public NativeImage processImage(NativeImage image, int initialWidth, int initialHeight) {
-                for (SkinFilterCallback event : listeners) {
-                    image = event.processImage(image, initialWidth, initialHeight);
-                }
-                return image;
-            }
-
-            @Override
-            public boolean shouldAllowTransparency(NativeImage image, int initialWidth, int initialHeight) {
-                for (SkinFilterCallback event : listeners) {
-                    if (event.shouldAllowTransparency(image, initialWidth, initialHeight)) {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-
-            @Deprecated
-            @Override
-            public void processImage(NativeImage image, boolean legacy) {
-                for (SkinFilterCallback event : listeners) {
-                    event.processImage(image, legacy);
-                }
-            }
-
-            @Deprecated
-            @Override
-            public boolean shouldAllowTransparency(NativeImage image, boolean legacy) {
-                for (SkinFilterCallback event : listeners) {
-                    if (event.shouldAllowTransparency(image, legacy)) {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-        };
-    });
+    Event EVENT = new Event();
 
     default NativeImage processImage(NativeImage image, int initialWidth, int initialHeight) {
         processImage(image, isLegacyAspectRatio(initialWidth, initialHeight));
@@ -120,5 +80,44 @@ public interface SkinFilterCallback {
                 xOffset * scale, yOffset * scale,
                 width * scale, height * scale,
                 mirrorX, mirrorY);
+    }
+
+    final class Event {
+        private final List<SkinFilterCallback> listeners = new CopyOnWriteArrayList<>();
+
+        public void register(SkinFilterCallback callback) {
+            listeners.add(callback);
+        }
+
+        public SkinFilterCallback invoker() {
+            return new SkinFilterCallback() {
+                @Override
+                public NativeImage processImage(NativeImage image, int initialWidth, int initialHeight) {
+                    for (SkinFilterCallback event : listeners) {
+                        image = event.processImage(image, initialWidth, initialHeight);
+                    }
+                    return image;
+                }
+
+                @Override
+                public boolean shouldAllowTransparency(NativeImage image, int initialWidth, int initialHeight) {
+                    for (SkinFilterCallback event : listeners) {
+                        if (event.shouldAllowTransparency(image, initialWidth, initialHeight)) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+
+                @Deprecated
+                @Override
+                public void processImage(NativeImage image, boolean legacy) {
+                    for (SkinFilterCallback event : listeners) {
+                        event.processImage(image, legacy);
+                    }
+                }
+
+            };
+        }
     }
 }

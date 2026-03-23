@@ -16,9 +16,9 @@ import com.minelittlepony.common.client.gui.style.Style;
  *
  */
 public class Selector<T> extends Button implements IMultiStyled<Selector<T>>, IField<T, Selector<T>> {
-    private final Style defaultStyle;
     private final T defaultValue;
     private T value;
+    private boolean focused;
 
     @NotNull
     private IChangeCallback<T> action = IChangeCallback::none;
@@ -30,12 +30,11 @@ public class Selector<T> extends Button implements IMultiStyled<Selector<T>>, IF
         this.defaultValue = value;
         this.value = value;
         this.styleFunction = styleFunction;
-        this.defaultStyle = styleFunction.apply(value);
-        setStyle(this.defaultStyle);
+        setStyle(styleFunction.apply(value));
     }
 
     @Override
-    public Selector<T> onChange(IChangeCallback<T> action) {
+    public Selector<T> onChange(@NotNull IChangeCallback<T> action) {
         this.action = action;
 
         return this;
@@ -73,5 +72,15 @@ public class Selector<T> extends Button implements IMultiStyled<Selector<T>>, IF
     public void onPress() {
         setValue(action.perform(getValue()));
         super.onPress();
+    }
+
+    @Override
+    public void setFocused(boolean focused) {
+        this.focused = focused;
+    }
+
+    @Override
+    public boolean isFocused() {
+        return focused;
     }
 }

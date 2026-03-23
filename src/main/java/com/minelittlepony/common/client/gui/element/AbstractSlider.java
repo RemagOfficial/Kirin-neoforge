@@ -5,10 +5,9 @@ import org.jetbrains.annotations.Nullable;
 
 import org.lwjgl.glfw.GLFW;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Mth;
 
 import com.minelittlepony.common.client.gui.IField;
 import com.minelittlepony.common.client.gui.Tooltip;
@@ -33,7 +32,7 @@ public abstract class AbstractSlider<T> extends Button implements IField<T, Abst
     private IChangeCallback<T> action = IChangeCallback::none;
 
     @Nullable
-    private Function<AbstractSlider<T>, Text> textFunc;
+    private Function<AbstractSlider<T>, net.minecraft.network.chat.Component> textFunc;
     @Nullable
     private Function<AbstractSlider<T>, Tooltip> tooltipFunc;
 
@@ -61,9 +60,9 @@ public abstract class AbstractSlider<T> extends Button implements IField<T, Abst
      * @param formatter The formatting function to call.
      * @return {@code this} for chaining purposes
      */
-    public AbstractSlider<T> setTextFormat(@NotNull Function<AbstractSlider<T>, Text> formatter) {
+    public AbstractSlider<T> setTextFormat(@NotNull Function<AbstractSlider<T>, net.minecraft.network.chat.Component> formatter) {
         this.textFunc = formatter;
-        getStyle().setText(formatter.apply(this));
+        getStyle().setText((net.minecraft.network.chat.Component)formatter.apply(this));
 
         return this;
     }
@@ -90,7 +89,7 @@ public abstract class AbstractSlider<T> extends Button implements IField<T, Abst
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (active && visible && (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT)) {
-            playDownSound(MinecraftClient.getInstance().getSoundManager());
+            playDownSound(Minecraft.getInstance().getSoundManager());
 
             float step = (max - min) / 4F;
 
@@ -107,7 +106,7 @@ public abstract class AbstractSlider<T> extends Button implements IField<T, Abst
     }
 
     protected void setClampedValue(float value) {
-        value = MathHelper.clamp(value, 0, 1);
+        value = Mth.clamp(value, 0, 1);
 
         if (value != this.value) {
             float initial = this.value;
@@ -116,7 +115,7 @@ public abstract class AbstractSlider<T> extends Button implements IField<T, Abst
 
             if (this.value != initial) {
                 if (textFunc != null) {
-                    getStyle().setText(textFunc.apply(this));
+                    getStyle().setText((net.minecraft.network.chat.Component)textFunc.apply(this));
                 }
                 if (tooltipFunc != null) {
                     getStyle().setTooltip(tooltipFunc.apply(this));
@@ -146,18 +145,23 @@ public abstract class AbstractSlider<T> extends Button implements IField<T, Abst
         onChange(mouseX);
     }
 
-    @Override
-    protected void renderBackground(DrawContext context, MinecraftClient mc, int mouseX, int mouseY) {
-        context.drawGuiTexture(TEXTURES.get(false, isSelected()), getX(), getY(), getWidth(), getHeight());
+    public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float tickDelta) {
+        super.renderWidget(context, mouseX, mouseY, tickDelta);
+
         int sliderX = getX() + (int)(value * (getWidth() - 8));
-        context.drawGuiTexture(TEXTURES.get(active, isSelected()), sliderX, getY(), 8, getHeight());
+        int trackColor = active ? 0x80FFFFFF : 0x80666666;
+        int thumbColor = isHoveredOrFocused() ? 0xFFFFFFFF : 0xFFDDDDDD;
+
+        // Draw a simple track and thumb over the base button to preserve slider affordance.
+        context.fill(getX() + 4, getY() + getHeight() / 2, getX() + getWidth() - 4, getY() + getHeight() / 2 + 1, trackColor);
+        context.fill(sliderX, getY(), sliderX + 8, getY() + getHeight(), thumbColor);
     }
 
     static float convertFromRange(float value, float min, float max) {
-        return (MathHelper.clamp(value, min, max) - min) / (max - min);
+        return (Mth.clamp(value, min, max) - min) / (max - min);
     }
 
     static float convertToRange(float value, float min, float max) {
-        return MathHelper.clamp(min + (value * (max - min)), min, max);
+        return Mth.clamp(min + (value * (max - min)), min, max);
     }
 }

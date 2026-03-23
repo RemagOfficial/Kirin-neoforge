@@ -1,11 +1,11 @@
 package com.minelittlepony.common.client.gui;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 
 /**
  * Context utility for things that want to render text to the screen.
@@ -24,8 +24,8 @@ public interface ITextContext {
     /**
      * Gets the global TextRenderer instance.
      */
-    default TextRenderer getFont() {
-        return MinecraftClient.getInstance().textRenderer;
+    default Font getFont() {
+        return Minecraft.getInstance().font;
     }
 
     /**
@@ -37,10 +37,11 @@ public interface ITextContext {
      * @param color The font colour
      * @param zIndex The Z-index used when layering multiple elements.
      */
-    default void drawLabel(DrawContext context, Text text, int x, int y, int color, double zIndex) {
-        context.getMatrices().translate(0, 0, zIndex);
-        getFont().draw(text, x, y, color, true, context.getMatrices().peek().getPositionMatrix(), context.getVertexConsumers(), TextRenderer.TextLayerType.SEE_THROUGH, 0, 0xF000F0);
-        context.getVertexConsumers().draw();
+    default void drawLabel(GuiGraphics context, Component text, int x, int y, int color, double zIndex) {
+        context.pose().pushPose();
+        context.pose().translate(0, 0, zIndex);
+        context.drawString(getFont(), text, x, y, color, true);
+        context.pose().popPose();
     }
 
     /**
@@ -52,8 +53,8 @@ public interface ITextContext {
      * @param color The font colour
      * @param zIndex The Z-index used when layering multiple elements.
      */
-    default void drawCenteredLabel(DrawContext context, Text text, int x, int y, int color, double zIndex) {
-        int width = getFont().getWidth(text);
+    default void drawCenteredLabel(GuiGraphics context, Component text, int x, int y, int color, double zIndex) {
+        int width = getFont().width(text);
 
         drawLabel(context, text, x - width/2, y, color, zIndex);
     }
@@ -68,12 +69,9 @@ public interface ITextContext {
      * @param maxWidth The maximum page width
      * @param color The font colour
      */
-    default void drawTextBlock(DrawContext context, StringVisitable text, int x, int y, int maxWidth, int color) {
-        for (OrderedText line : getFont().wrapLines(text, maxWidth)) {
-            float left = x;
-            getFont().draw(line, left, y, color, false, context.getMatrices().peek().getPositionMatrix(), context.getVertexConsumers(), TextRenderer.TextLayerType.SEE_THROUGH, 0, 0xF000F0);
-            context.getVertexConsumers().draw();
-
+    default void drawTextBlock(GuiGraphics context, FormattedText text, int x, int y, int maxWidth, int color) {
+        for (FormattedCharSequence line : getFont().split(text, maxWidth)) {
+            context.drawString(getFont(), line, x, y, color, false);
             y += 9;
         }
     }

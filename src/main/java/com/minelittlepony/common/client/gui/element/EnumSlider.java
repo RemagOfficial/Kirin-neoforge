@@ -3,7 +3,7 @@ package com.minelittlepony.common.client.gui.element;
 import java.util.Objects;
 import java.util.function.Supplier;
 
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 /**
  * Also a slider, but conveniently works with Enum values.
@@ -13,6 +13,7 @@ import net.minecraft.text.Text;
 public class EnumSlider<T extends Enum<T>> extends AbstractSlider<T> {
 
     private final T[] values;
+    private boolean focused;
 
     public EnumSlider(int x, int y, Supplier<T> value) {
         this(x, y, Objects.requireNonNull(value.get(), "value was null"));
@@ -23,7 +24,8 @@ public class EnumSlider<T extends Enum<T>> extends AbstractSlider<T> {
         super(x, y, 0, value.getClass().getEnumConstants().length - 1, value);
         values = (T[])value.getClass().getEnumConstants();
 
-        setTextFormat(s -> Text.of(getValue().name()));
+        // Keep label text in sync without relying on legacy Text-typed formatter.
+        onUpdate(s -> s.getStyle().setText(Component.literal(getValue().name())));
     }
 
     @Override
@@ -40,5 +42,15 @@ public class EnumSlider<T extends Enum<T>> extends AbstractSlider<T> {
         }
 
         return values[(int)value % values.length];
+    }
+
+    @Override
+    public void setFocused(boolean focused) {
+        this.focused = focused;
+    }
+
+    @Override
+    public boolean isFocused() {
+        return focused;
     }
 }

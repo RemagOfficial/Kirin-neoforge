@@ -6,9 +6,9 @@ import com.google.gson.internal.Streams;
 import com.google.gson.stream.JsonReader;
 import com.mojang.util.UUIDTypeAdapter;
 
-import net.minecraft.predicate.NumberRange.DoubleRange;
-import net.minecraft.predicate.NumberRange.IntRange;
-import net.minecraft.util.Identifier;
+import net.minecraft.advancements.critereon.MinMaxBounds.Doubles;
+import net.minecraft.advancements.critereon.MinMaxBounds.Ints;
+import net.minecraft.resources.ResourceLocation;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -33,9 +33,9 @@ public class HeirarchicalJsonConfigAdapter implements Config.Adapter {
                 .registerTypeHierarchyAdapter(Path.class, new ToStringAdapter<>(Paths::get))
                 .registerTypeAdapter(UUID.class, new UUIDTypeAdapter())
                 .registerTypeHierarchyAdapter(Setting.class, new SettingSerializer())
-                .registerTypeAdapter(Identifier.class, new ToStringAdapter<>(Identifier::of))
-                .registerTypeAdapter(IntRange.class, new CodecTypeAdapter<>(IntRange.CODEC))
-                .registerTypeAdapter(DoubleRange.class, new CodecTypeAdapter<>(DoubleRange.CODEC))
+                .registerTypeAdapter(ResourceLocation.class, new ToStringAdapter<>(ResourceLocation::parse))
+                .registerTypeAdapter(Ints.class, new CodecTypeAdapter<>(Ints.CODEC))
+                .registerTypeAdapter(Doubles.class, new CodecTypeAdapter<>(Doubles.CODEC))
                 .create();
     }
 
@@ -75,15 +75,15 @@ public class HeirarchicalJsonConfigAdapter implements Config.Adapter {
         try {
             correctExtension(file).ifPresent(f -> {
                 try (JsonReader reader = gson.newJsonReader(Files.newBufferedReader(f))) {
-                    Streams.parse(reader).getAsJsonObject().entrySet().forEach(entry -> {
-                        config.getCategoryOrEmpty(entry.getKey()).ifPresent(category -> {
-                            entry.getValue().getAsJsonObject().entrySet().forEach(tuple -> {
-                                category.getOrEmpty(tuple.getKey().toLowerCase()).ifPresent(setting -> {
-                                    setting.set(setting.getType().read(setting, tuple.getValue(), gson));
-                                });
-                            });
-                        });
-                    });
+                    Streams.parse(reader).getAsJsonObject().entrySet().forEach(entry ->
+                        config.getCategoryOrEmpty(entry.getKey()).ifPresent(category ->
+                            entry.getValue().getAsJsonObject().entrySet().forEach(tuple ->
+                                category.getOrEmpty(tuple.getKey().toLowerCase(Locale.ROOT)).ifPresent(setting ->
+                                    setting.set(setting.getType().read(setting, tuple.getValue(), gson))
+                                )
+                            )
+                        )
+                    );
                 } catch (Throwable e) {
                     LOGGER.warn("Erorr whilst loading json config", e);
                 }

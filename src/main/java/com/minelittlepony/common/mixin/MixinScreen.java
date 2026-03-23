@@ -6,12 +6,12 @@ import com.minelittlepony.common.client.gui.dimension.Bounds;
 import com.minelittlepony.common.client.gui.dimension.Padding;
 import com.minelittlepony.common.event.ScreenInitCallback;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.AbstractParentElement;
-import net.minecraft.client.gui.Drawable;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.Selectable;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.events.AbstractContainerEventHandler;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.screens.Screen;
 
 import java.util.List;
 
@@ -24,14 +24,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Screen.class)
-abstract class MixinScreen extends AbstractParentElement implements Drawable, IViewRoot, ITextContext {
+abstract class MixinScreen extends AbstractContainerEventHandler implements Renderable, IViewRoot, ITextContext {
 
     private final Bounds bounds = new Bounds(0, 0, 0, 0);
 
     private final Padding padding = new Padding(0, 0, 0, 0);
 
     @Shadow
-    private @Final List<Drawable> drawables;
+    private @Final List<Renderable> renderables;
 
     @Override
     public Bounds getBounds() {
@@ -43,8 +43,8 @@ abstract class MixinScreen extends AbstractParentElement implements Drawable, IV
 
     @SuppressWarnings("unchecked")
     @Override
-    public List<Element> getChildElements() {
-        return (List<Element>) ((Screen) (Object)this).children();
+    public List<GuiEventListener> getChildElements() {
+        return (List<GuiEventListener>)((Screen)(Object)this).children();
     }
 
     @Override
@@ -53,19 +53,19 @@ abstract class MixinScreen extends AbstractParentElement implements Drawable, IV
     }
 
     @Override
-    @Accessor("selectables")
-    public abstract List<Selectable> buttons();
+    @Accessor("narratables")
+    public abstract List<NarratableEntry> buttons();
 
     @Override
-    public <T extends Element & Drawable & Selectable> T addButton(T button) {
+    public <T extends GuiEventListener & Renderable & NarratableEntry> T addButton(T button) {
         buttons().add(button);
-        drawables.add(button);
+        renderables.add(button);
         getChildElements().add(button);
         return button;
     }
 
-    @Inject(method = "init(Lnet/minecraft/client/MinecraftClient;II)V", at = @At("RETURN"))
-    private void onInit(MinecraftClient client, int w, int h, CallbackInfo ci) {
+    @Inject(method = "init(Lnet/minecraft/client/Minecraft;II)V", at = @At("RETURN"))
+    private void onInit(Minecraft client, int w, int h, CallbackInfo ci) {
         bounds.width = w;
         bounds.height = h;
         ScreenInitCallback.EVENT.invoker().init((Screen) (Object) this, this);

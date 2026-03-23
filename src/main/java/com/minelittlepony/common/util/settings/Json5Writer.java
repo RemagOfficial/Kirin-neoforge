@@ -9,12 +9,11 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
+import net.minecraft.Util;
 import org.jetbrains.annotations.Nullable;
 
 import com.google.gson.Gson;
 import com.google.gson.stream.JsonWriter;
-
-import net.minecraft.util.Util;
 
 public class Json5Writer extends JsonWriter {
     static boolean LOAD_FAIL;

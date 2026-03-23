@@ -9,6 +9,8 @@ import java.util.function.Supplier;
  * @author Sollace
  */
 public class Slider extends AbstractSlider<Float> {
+    private boolean focused;
+
     public Slider(int x, int y, float min, float max, Supplier<? extends Number> value) {
         this(x, y, min, max, Objects.requireNonNull(value.get(), "value was null").floatValue());
     }
@@ -25,5 +27,15 @@ public class Slider extends AbstractSlider<Float> {
     @Override
     protected Float floatToValue(float value) {
         return value;
+    }
+
+    @Override
+    public void setFocused(boolean focused) {
+        this.focused = focused;
+    }
+
+    @Override
+    public boolean isFocused() {
+        return focused;
     }
 }

@@ -3,23 +3,20 @@ package com.minelittlepony.common.client.gui.sprite;
 import com.minelittlepony.common.client.gui.OutsideWorldRenderer;
 import com.mojang.blaze3d.systems.RenderSystem;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.DyedColorComponent;
-import net.minecraft.item.ItemConvertible;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Colors;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ItemLike;
 
 public class ItemStackSprite implements ISprite {
 
     private ItemStack stack = ItemStack.EMPTY;
 
-    private int tint = Colors.WHITE;
+    private int tint = 0xFFFFFFFF;
 
     private boolean renderFailed;
     private boolean needsWorld;
 
-    public ItemStackSprite setStack(ItemConvertible iitem) {
+    public ItemStackSprite setStack(ItemLike iitem) {
         return setStack(new ItemStack(iitem));
     }
 
@@ -33,19 +30,18 @@ public class ItemStackSprite implements ISprite {
 
     public ItemStackSprite setTint(int tint) {
         this.tint = tint;
-        stack.set(DataComponentTypes.DYED_COLOR, new DyedColorComponent(tint, true));
         return this;
     }
 
     @Override
-    public void render(DrawContext context, int x, int y, int mouseX, int mouseY, float partialTicks) {
+    public void render(GuiGraphics context, int x, int y, int mouseX, int mouseY, float partialTicks) {
         if (renderFailed) {
             return;
         }
 
         if (!needsWorld) {
             try {
-                context.drawItem(stack, x + 2, y + 2);
+                context.renderItem(stack, x + 2, y + 2);
                 RenderSystem.disableDepthTest();
                 return;
             } catch (Throwable ignored) {
@@ -55,7 +51,7 @@ public class ItemStackSprite implements ISprite {
 
         try {
             OutsideWorldRenderer.configure(null);
-            context.drawItem(stack, x + 2, y + 2);
+            context.renderItem(stack, x + 2, y + 2);
             RenderSystem.disableDepthTest();
         } catch (Throwable ignored) {
             renderFailed = true;

@@ -8,14 +8,18 @@ import com.minelittlepony.common.client.gui.dimension.Bounds;
 import com.minelittlepony.common.client.gui.dimension.IBounded;
 import com.minelittlepony.common.client.gui.dimension.Padding;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.text.Text;
+import com.mojang.blaze3d.platform.InputConstants;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
 
 /**
  * Optional root element for a screen using Kirin functionality.
@@ -42,8 +46,8 @@ public class GameGui extends Screen implements IViewRoot, IBounded, ITextContext
      *
      * @param title The screen's title
      */
-    protected GameGui(Text title) {
-        this(title, MinecraftClient.getInstance().currentScreen);
+    protected GameGui(Component title) {
+        this(title, Minecraft.getInstance().screen);
     }
 
     /**
@@ -52,7 +56,7 @@ public class GameGui extends Screen implements IViewRoot, IBounded, ITextContext
      * @param title The screen's title.
      * @param parent The parent screen.
      */
-    protected GameGui(Text title, @Nullable Screen parent) {
+    protected GameGui(Component title, @Nullable Screen parent) {
         super(title);
 
         this.parent = parent;
@@ -64,7 +68,7 @@ public class GameGui extends Screen implements IViewRoot, IBounded, ITextContext
      * @param event The sound event to play.
      */
     public static void playSound(SoundEvent event) {
-        MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(event, 1));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, 1));
     }
 
     /**
@@ -72,8 +76,8 @@ public class GameGui extends Screen implements IViewRoot, IBounded, ITextContext
      *
      * @param event The sound event to play.
      */
-    public static void playSound(RegistryEntry.Reference<SoundEvent> event) {
-        MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(event, 1));
+    public static void playSound(Holder.Reference<SoundEvent> event) {
+        playSound(event.value());
     }
 
     /**
@@ -83,7 +87,7 @@ public class GameGui extends Screen implements IViewRoot, IBounded, ITextContext
      * @return True if the key is pressed.
      */
     public static boolean isKeyDown(int key) {
-        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), key);
+        return InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), key);
     }
 
     /**
@@ -102,20 +106,20 @@ public class GameGui extends Screen implements IViewRoot, IBounded, ITextContext
      * Implementors should explicitly call this method when they want this behavior.
      */
     public void finish() {
-        close();
-        client.setScreen(parent);
+        onClose();
+        Minecraft.getInstance().setScreen(parent);
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float partialTicks) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float partialTicks) {
         super.render(context, mouseX, mouseY, partialTicks);
         drawDebugOverlays(context, mouseX, mouseY);
     }
 
-    private void drawDebugOverlays(DrawContext context, int mouseX, int mouseY) {
+    private void drawDebugOverlays(GuiGraphics context, int mouseX, int mouseY) {
         if (drawDebugBounds || drawAllDebugBounds) {
-            context.getMatrices().push();
-            context.getMatrices().translate(0, 0, -90);
+            context.pose().pushPose();
+            context.pose().translate(0, 0, -90);
             Padding padding = getContentPadding();
             Padding scrollOffset = new Padding(-getScrollY() - padding.top, -getScrollX() - padding.left, 0, 0);
 
@@ -130,8 +134,13 @@ public class GameGui extends Screen implements IViewRoot, IBounded, ITextContext
                 bound.draw(context, color);
             }
 
-            context.getMatrices().pop();
+            context.pose().popPose();
         }
+    }
+
+    @Override
+    public <T extends GuiEventListener & Renderable & NarratableEntry> T addButton(T button) {
+        return addRenderableWidget(button);
     }
 
     protected boolean isUnFixedPosition(Bounds bound) {

@@ -1,9 +1,9 @@
 package com.minelittlepony.common.event;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.EventFactory;
-import net.minecraft.client.MinecraftClient;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import net.minecraft.client.Minecraft;
 
 /**
  * Callback for the first tick on the client. Call {@link Handler#register()} to register
@@ -11,15 +11,11 @@ import net.minecraft.client.MinecraftClient;
 @Deprecated
 public interface ClientReadyCallback {
 
-    Event<ClientReadyCallback> EVENT = EventFactory.createArrayBacked(ClientReadyCallback.class, listeners -> client -> {
-        for (ClientReadyCallback event : listeners) {
-            event.onClientPostInit(client);
-        }
-    });
+    Event EVENT = new Event();
 
-    void onClientPostInit(MinecraftClient client);
+    void onClientPostInit(Minecraft client);
 
-    class Handler implements ClientTickEvents.EndTick  {
+    class Handler {
 
         private static Handler instance;
 
@@ -35,16 +31,33 @@ public interface ClientReadyCallback {
             // make sure to only register once
             if (instance == null) {
                 instance = new Handler();
-                ClientTickEvents.END_CLIENT_TICK.register(instance);
             }
         }
 
-        @Override
-        public void onEndTick(MinecraftClient client) {
-            if (firstTick) {
+        /**
+         * Should be called from a client tick hook.
+         */
+        public static void onClientTick(Minecraft client) {
+            if (instance != null && instance.firstTick) {
                 ClientReadyCallback.EVENT.invoker().onClientPostInit(client);
-                firstTick = false;
+                instance.firstTick = false;
             }
+        }
+    }
+
+    final class Event {
+        private final List<ClientReadyCallback> listeners = new CopyOnWriteArrayList<>();
+
+        public void register(ClientReadyCallback callback) {
+            listeners.add(callback);
+        }
+
+        public ClientReadyCallback invoker() {
+            return client -> {
+                for (ClientReadyCallback event : listeners) {
+                    event.onClientPostInit(client);
+                }
+            };
         }
     }
 }

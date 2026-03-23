@@ -5,9 +5,9 @@ import java.util.List;
 import com.minelittlepony.common.client.gui.dimension.Bounds;
 import com.minelittlepony.common.client.gui.dimension.Padding;
 
-import net.minecraft.client.gui.Drawable;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.Selectable;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
 
 interface IViewRootDefaultImpl extends IViewRoot {
     @Override
@@ -17,9 +17,9 @@ interface IViewRootDefaultImpl extends IViewRoot {
     @Override
     default Padding getContentPadding() { throw new RuntimeException("stub"); }
     @Override
-    default <T extends Element & Drawable & Selectable> List<Selectable> buttons() { throw new RuntimeException("stub"); }
+    default List<? extends NarratableEntry> buttons() { throw new RuntimeException("stub"); }
     @Override
-    default <T extends Element & Drawable & Selectable> T addButton(T button) { throw new RuntimeException("stub"); }
+    default <T extends GuiEventListener & Renderable & NarratableEntry> T addButton(T button) { throw new RuntimeException("stub"); }
     @Override
-    default List<Element> getChildElements() { throw new RuntimeException("stub"); }
+    default List<? extends GuiEventListener> getChildElements() { throw new RuntimeException("stub"); }
 }

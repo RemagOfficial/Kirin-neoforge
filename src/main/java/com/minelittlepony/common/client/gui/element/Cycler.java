@@ -20,6 +20,7 @@ public class Cycler extends Button implements IMultiStyled<Cycler>, IField<Integ
     };
 
     private int value;
+    private boolean focused;
 
     @NotNull
     private IChangeCallback<Integer> action = IChangeCallback::none;
@@ -29,7 +30,7 @@ public class Cycler extends Button implements IMultiStyled<Cycler>, IField<Integ
     }
 
     @Override
-    public Cycler onChange(IChangeCallback<Integer> action) {
+    public Cycler onChange(@NotNull IChangeCallback<Integer> action) {
         this.action = action;
 
         return this;
@@ -74,5 +75,15 @@ public class Cycler extends Button implements IMultiStyled<Cycler>, IField<Integ
     public void onPress() {
         setValue(value + 1);
         super.onPress();
+    }
+
+    @Override
+    public void setFocused(boolean focused) {
+        this.focused = focused;
+    }
+
+    @Override
+    public boolean isFocused() {
+        return focused;
     }
 }

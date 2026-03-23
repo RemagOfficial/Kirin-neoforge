@@ -8,9 +8,8 @@ import org.jetbrains.annotations.NotNull;
 import com.minelittlepony.common.client.gui.IField;
 import com.minelittlepony.common.client.gui.dimension.Bounds;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 /**
  * Implements a toggle (switch) element with two states (ON/OFF).
@@ -20,6 +19,7 @@ import net.minecraft.text.Text;
 public class Toggle extends Button implements IField<Boolean, Toggle> {
 
     private boolean on;
+    private boolean focused;
 
     @NotNull
     private IChangeCallback<Boolean> action = IChangeCallback::none;
@@ -60,10 +60,11 @@ public class Toggle extends Button implements IField<Boolean, Toggle> {
 
         // The text label sits outside the bounds of the main toggle widget,
         // so we have to include that in our calculations.
-        Text label = getStyle().getText();
-        int labelWidth = MinecraftClient.getInstance().textRenderer.getWidth(label);
+        Component label = getStyle().getText();
+        int labelWidth = Minecraft.getInstance().font.width(label);
 
-        bounds.width = labelWidth > 0 ? Math.max(bounds.width, width + 10 + labelWidth) : width;
+        int toggleWidth = bounds.width;
+        bounds.width = labelWidth > 0 ? Math.max(bounds.width, toggleWidth + 10 + labelWidth) : toggleWidth;
 
         return bounds;
     }
@@ -75,17 +76,12 @@ public class Toggle extends Button implements IField<Boolean, Toggle> {
     }
 
     @Override
-    protected void renderBackground(DrawContext context, MinecraftClient mc, int mouseX, int mouseY) {
-        context.drawGuiTexture(TEXTURES.get(false, isSelected()), getX(), getY(), getWidth(), getHeight());
-        int sliderX = getX() + (on ? getWidth() - 8 : 0);
-        context.drawGuiTexture(TEXTURES.get(active, isSelected()), sliderX, getY(), 8, getHeight());
+    public void setFocused(boolean focused) {
+        this.focused = focused;
     }
 
     @Override
-    protected void renderForeground(DrawContext context, MinecraftClient mc, int mouseX, int mouseY, int foreColor) {
-        int textY = getY() + mc.textRenderer.fontHeight / 2;
-        int textX = getX() + width + 10;
-
-        drawLabel(context, getStyle().getText(), textX, textY, foreColor, 0);
+    public boolean isFocused() {
+        return focused;
     }
 }

@@ -1,12 +1,11 @@
 package com.minelittlepony.common.util.render;
 
+import com.mojang.blaze3d.platform.Window;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.Window;
 
 /**
  * Wrapper around GLScissor for clipping a rendered object to a defined rectangle.
@@ -49,9 +48,9 @@ public class ClippingSpace {
     }
 
     private static void enableClipRegion(int x, int y, int width, int height) {
-        Window window = MinecraftClient.getInstance().getWindow();
-        double f = window.getScaleFactor();
-        int windowHeight = (int)Math.round(window.getScaledHeight() * f);
+        Window window = Minecraft.getInstance().getWindow();
+        double f = window.getGuiScale();
+        int windowHeight = (int)Math.round(window.getGuiScale() * f);
 
         x *= f;
         y *= f;

@@ -2,16 +2,20 @@ package com.minelittlepony.common.client.gui;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.lang.reflect.Method;
 import java.util.function.BiConsumer;
+
 import com.minelittlepony.common.client.gui.dimension.Bounds;
 import com.minelittlepony.common.client.gui.dimension.Padding;
 import com.minelittlepony.common.client.gui.element.Scrollbar;
 import com.minelittlepony.common.client.gui.scrollable.ScrollOrientation;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.Window;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.screen.ScreenTexts;
+
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.vertex.PoseStack;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.CommonComponents;
 
 /**
  * A container implementing proper overflow mechanics and smooth scrolling.
@@ -50,10 +54,10 @@ public class ScrollContainer extends GameGui {
     private final Deque<Runnable> delayedCalls = new ArrayDeque<>();
 
     public ScrollContainer() {
-        super(ScreenTexts.EMPTY);
+        super(CommonComponents.EMPTY);
         horizontalScrollbar.layoutToEnd = true;
 
-        init(MinecraftClient.getInstance(), 0, 0);
+        init(Minecraft.getInstance(), 0, 0);
     }
 
     @Override
@@ -68,10 +72,11 @@ public class ScrollContainer extends GameGui {
      * @param contentInitializer A method to call to initialise this element's contents.
      */
     public void init(Runnable contentInitializer) {
-        clearChildren();
+        clearWidgets();
 
-        width = getBounds().width = client.getWindow().getScaledWidth() - margin.left - margin.right;
-        height = getBounds().height = client.getWindow().getScaledHeight() - margin.top - margin.bottom;
+        Window window = Minecraft.getInstance().getWindow();
+        getBounds().width = window.getGuiScaledWidth() - margin.left - margin.right;
+        getBounds().height = window.getGuiScaledHeight() - margin.top - margin.bottom;
         getBounds().top = margin.top;
         getBounds().left = margin.left;
 
@@ -79,23 +84,23 @@ public class ScrollContainer extends GameGui {
 
         verticalScrollbar.reposition();
         horizontalScrollbar.reposition();
-        getChildElements().add(verticalScrollbar);
-        getChildElements().add(horizontalScrollbar);
+        ((java.util.List)getChildElements()).add(verticalScrollbar);
+        ((java.util.List)getChildElements()).add(horizontalScrollbar);
     }
 
     @Override
-    public final void render(DrawContext context, int mouseX, int mouseY, float tickDelta) {
+    public final void render(GuiGraphics context, int mouseX, int mouseY, float tickDelta) {
         context.enableScissor(margin.left, margin.top, margin.left + getBounds().width, margin.top + getBounds().height);
 
-        MatrixStack matrices = context.getMatrices();
-        matrices.push();
-        getBounds().translate(matrices);
+        PoseStack matrices = context.pose();
+        matrices.pushPose();
+        matrices.translate(getBounds().left, getBounds().top, 0);
 
         drawBackground(context, mouseX, mouseY, tickDelta);
 
         Padding padding = getContentPadding();
 
-        matrices.push();
+        matrices.pushPose();
         matrices.translate(
                 getScrollX() + padding.left,
                 getScrollY() + padding.top, 0);
@@ -105,14 +110,14 @@ public class ScrollContainer extends GameGui {
                 mouseY < margin.top || mouseY > margin.top + getBounds().height ? -1000 : mouseY + getMouseYOffset(),
                 tickDelta);
 
-        matrices.pop();
+        matrices.popPose();
 
-        verticalScrollbar.render(context,
+        renderScrollbar(verticalScrollbar, context,
                 mouseX - margin.left,
                 mouseY - margin.top,
                 tickDelta
         );
-        horizontalScrollbar.render(context,
+        renderScrollbar(horizontalScrollbar, context,
                 mouseX - margin.left,
                 mouseY - margin.top,
                 tickDelta
@@ -120,34 +125,34 @@ public class ScrollContainer extends GameGui {
 
         drawDecorations(context, mouseX, mouseY, tickDelta);
 
-        matrices.pop();
+        matrices.popPose();
 
         context.disableScissor();
 
         drawOverlays(context, mouseX, mouseY, tickDelta);
     }
 
-    protected void renderContents(DrawContext context, int mouseX, int mouseY, float tickDelta) {
+    protected void renderContents(GuiGraphics context, int mouseX, int mouseY, float tickDelta) {
         super.render(context, mouseX, mouseY, tickDelta);
     }
 
     @Deprecated
     @Override
-    public final void renderBackground(DrawContext context, int mouseX, int mouseY, float tickDelta) { }
+    public final void renderBackground(GuiGraphics context, int mouseX, int mouseY, float tickDelta) { }
 
-    protected void drawBackground(DrawContext context, int mouseX, int mouseY, float tickDelta) {
-        context.fill(0, 0, width, height, backgroundColor);
+    protected void drawBackground(GuiGraphics context, int mouseX, int mouseY, float tickDelta) {
+        context.fill(0, 0, getBounds().width, getBounds().height, backgroundColor);
     }
 
-    protected void drawDecorations(DrawContext context, int mouseX, int mouseY, float tickDelta) {
-        context.fillGradient(0, -3, width, 5, decorationColor, 0);
-        context.fillGradient(0, height - 6, width, height + 3, 0, decorationColor);
+    protected void drawDecorations(GuiGraphics context, int mouseX, int mouseY, float tickDelta) {
+        context.fillGradient(0, -3, getBounds().width, 5, decorationColor, 0);
+        context.fillGradient(0, getBounds().height - 6, getBounds().width, getBounds().height + 3, 0, decorationColor);
     }
 
-    protected void drawOverlays(DrawContext context, int mouseX, int mouseY, float tickDelta) {
+    protected void drawOverlays(GuiGraphics context, int mouseX, int mouseY, float tickDelta) {
         Runnable task;
-        Window window = MinecraftClient.getInstance().getWindow();
-        context.enableScissor(0, 0, window.getScaledWidth(), window.getScaledHeight());
+        Window window = Minecraft.getInstance().getWindow();
+        context.enableScissor(0, 0, window.getGuiScaledWidth(), window.getGuiScaledHeight());
 
         while ((task = delayedCalls.poll()) != null) {
             task.run();
@@ -204,12 +209,26 @@ public class ScrollContainer extends GameGui {
         return isMouseOver(mouseX, mouseY) && super.mouseScrolled(mouseX + getMouseXOffset(), mouseY + getMouseYOffset(), xScroll, yScroll);
     }
 
-    protected void renderOutside(DrawContext context, int mouseX, int mouseY, BiConsumer<Integer, Integer> renderCall) {
+    protected void renderOutside(GuiGraphics context, int mouseX, int mouseY, BiConsumer<Integer, Integer> renderCall) {
         delayedCalls.add(() -> {
-            context.getMatrices().push();
+            context.pose().pushPose();
             renderCall.accept(mouseX - getMouseXOffset(), mouseY - getMouseYOffset());
-            context.getMatrices().pop();
+            context.pose().popPose();
         });
+    }
+
+    private static void renderScrollbar(Scrollbar scrollbar, GuiGraphics context, int mouseX, int mouseY, float tickDelta) {
+        try {
+            for (Method method : scrollbar.getClass().getMethods()) {
+                if (method.getName().equals("render") && method.getParameterCount() == 4) {
+                    method.invoke(scrollbar, context, mouseX, mouseY, tickDelta);
+                    return;
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to render scrollbar", e);
+        }
+        throw new IllegalStateException("No compatible render method found on scrollbar");
     }
 
     @Override

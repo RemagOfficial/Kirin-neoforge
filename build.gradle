@@ -4,7 +4,8 @@ buildscript {
     }
 }
 plugins {
-    id 'fabric-loom' version '1.6-SNAPSHOT'
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.78'
     id 'maven-publish'
     id 'com.modrinth.minotaur' version '2.+'
     id 'org.ajoberstar.reckon' version '0.13.1'
@@ -18,16 +19,48 @@ java {
     withSourcesJar()
 }
 
-outlet.allowSnapshotsForProject = false
-outlet.mcVersionRange = ">=${project.minecraft_version}"
+outlet.mcVersionRange = project.minecraft_version_range
 
 group = project.group
 description = project.displayname
 archivesBaseName = project.name
 
-loom {
-    mixin.defaultRefmapName = 'kirin.mixin.refmap.json'
-    accessWidenerPath = file('src/main/resources/kirin.aw')
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.name
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.name
+        }
+
+        gameTestServer {
+            type = "gameTestServer"
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.name
+        }
+
+        data {
+            data()
+            programArguments.addAll '--mod', project.name, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${project.name}" {
+            sourceSet(sourceSets.main)
+        }
+    }
 }
 
 reckon {
@@ -35,32 +68,29 @@ reckon {
     stageFromProp('beta', 'rc', 'final')
 }
 
-dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modApi "net.fabricmc:fabric-loader:${project.loader_version}"
-
-    modApi fabricApi.module("fabric-api-base", project.fabric_version)
-    modApi fabricApi.module("fabric-lifecycle-events-v1", project.fabric_version)
-    modApi fabricApi.module("fabric-key-binding-api-v1", project.fabric_version)
-    modApi fabricApi.module("fabric-rendering-v1", project.fabric_version)
-    modApi fabricApi.module("fabric-transitive-access-wideners-v1", project.fabric_version)
-}
-
 processResources {
-    inputs.property "version", project.version.toString()
+    def replaceProperties = [
+            version: project.version.toString(),
+            minecraft_version: project.minecraft_version,
+            minecraft_version_range: project.minecraft_version_range,
+            neo_version: project.neo_version,
+            neo_version_range: project.neo_version_range,
+            loader_version_range: project.loader_version_range
+    ]
 
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version.toString(),
-                "minecraftVersion": project.minecraft_version_range,
-                "loaderVersion": ">=${project.loader_version}",
-                "fabricVersion": ">=${project.fabric_version}"
+    inputs.properties replaceProperties
+
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand replaceProperties
     }
+
+    // This project now targets NeoForge metadata instead of Fabric metadata.
+    exclude("fabric.mod.json")
 
     from 'LICENSE'
 }
 
-tasks.withType(JavaCompile) {
+tasks.withType(JavaCompile).configureEach {
     options.encoding = "UTF-8"
 }
 tasks.modrinth {
@@ -77,13 +107,10 @@ modrinth {
     versionNumber = version.toString()
     versionName = archivesBaseName + '-' + version
     changelog = "[Changelog](https://github.com/MineLittlePony/Kirin/releases/tag/${version.toString()})"
-    loaders = ['fabric', 'quilt']
-    uploadFile = remapJar
+    loaders = [project.modrinth_loader_type]
+    uploadFile = jar
     outlet.mcVersions().each{ver ->
       gameVersions.add ver
-    }
-    dependencies {
-       required.project 'P7dR8mSH'
     }
 }
 

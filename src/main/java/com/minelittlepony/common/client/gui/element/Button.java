@@ -5,7 +5,6 @@ import java.util.function.Consumer;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector2i;
 
 import com.minelittlepony.common.client.gui.ITextContext;
 import com.minelittlepony.common.client.gui.ITickableElement;
@@ -14,20 +13,13 @@ import com.minelittlepony.common.client.gui.dimension.Bounds;
 import com.minelittlepony.common.client.gui.dimension.IBounded;
 import com.minelittlepony.common.client.gui.style.IStyled;
 import com.minelittlepony.common.client.gui.style.Style;
-import com.mojang.blaze3d.systems.RenderSystem;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.ScreenRect;
-import net.minecraft.client.gui.screen.ButtonTextures;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.client.gui.tooltip.TooltipPositioner;
-import net.minecraft.client.gui.tooltip.TooltipState;
-import net.minecraft.client.gui.widget.PressableWidget;
-import net.minecraft.screen.ScreenTexts;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
 
 /**
  * A stylable button element.
@@ -38,12 +30,7 @@ import net.minecraft.util.math.MathHelper;
  * @author     Sollace
  *
  */
-public class Button extends PressableWidget implements IBounded, ITextContext, IStyled<Button>, ITickableElement {
-    protected static final ButtonTextures TEXTURES = new ButtonTextures(
-            Identifier.ofVanilla("widget/button"),
-            Identifier.ofVanilla("widget/button_disabled"),
-            Identifier.ofVanilla("widget/button_highlighted")
-    );
+public class Button extends AbstractButton implements IBounded, ITextContext, IStyled<Button>, ITickableElement {
 
     private Style style = new Style();
 
@@ -62,25 +49,7 @@ public class Button extends PressableWidget implements IBounded, ITextContext, I
     }
 
     public Button(int x, int y, int width, int height) {
-        super(x, y, width, height, ScreenTexts.EMPTY);
-        tooltip = new TooltipState() {
-            @Override
-            public void render(boolean hovered, boolean focused, ScreenRect focus) {
-                getStyle().getTooltip().ifPresentOrElse(tooltip -> {
-                    if (tooltip != prevTooltip) {
-                        prevTooltip = tooltip;
-                        setTooltip(tooltip.toTooltip(Button.this));
-                    }
-                }, () -> setTooltip(null));
-                super.render(hovered, focused, focus);
-            }
-
-            @Override
-            public TooltipPositioner createPositioner(ScreenRect focus, boolean hovered, boolean focused) {
-                final TooltipPositioner positioner = super.createPositioner(focus, hovered, focused);
-                return (sw, sh, x, y, w, h) -> positioner.getPosition(sw, sh, x, y, w, h).add(getStyle().toolTipX, getStyle().toolTipY, new Vector2i());
-            }
-        };
+        super(x, y, width, height, CommonComponents.EMPTY);
         bounds = new Bounds(y, x, width, height);
     }
 
@@ -114,7 +83,7 @@ public class Button extends PressableWidget implements IBounded, ITextContext, I
      * Enables or disables this button.
      */
     public Button setEnabled(boolean enable) {
-        active = enable;
+        this.active = enable;
         return this;
     }
 
@@ -177,15 +146,15 @@ public class Button extends PressableWidget implements IBounded, ITextContext, I
         super.setWidth(width);
     }
 
-    @Override
     public void setHeight(int height) {
         bounds.height = height;
         this.height = height;
     }
 
     @Override
-    public void appendClickableNarrations(NarrationMessageBuilder narrationMsg) {
-        getStyle().getTooltip().ifPresent(tooltip -> tooltip.appendNarrations(narrationMsg));
+    protected void updateWidgetNarration(NarrationElementOutput narrationMsg) {
+        narrationMsg.add(net.minecraft.client.gui.narration.NarratedElementType.TITLE, getMessage());
+        getStyle().getTooltip().ifPresent(tooltip -> tooltip.updateNarration(narrationMsg));
     }
 
     @Override
@@ -199,56 +168,46 @@ public class Button extends PressableWidget implements IBounded, ITextContext, I
     }
 
     @Override
-    protected boolean clicked(double mouseX, double mouseY) {
-        return isMouseOver(mouseX, mouseY);
-    }
-
-    @Override
     public boolean isMouseOver(double mouseX, double mouseY) {
-        return active && visible && getBounds().contains(mouseX, mouseY);
+        return this.active && this.visible && getBounds().contains(mouseX, mouseY);
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float tickDelta) {
-        this.hovered = isMouseOver(mouseX, mouseY);
-        MinecraftClient mc = MinecraftClient.getInstance();
-        context.setShaderColor(1, 1, 1, alpha);
-        RenderSystem.enableBlend();
-        RenderSystem.enableDepthTest();
-
-        renderBackground(context, mc, mouseX, mouseY);
-        context.setShaderColor(1, 1, 1, 1);
-
+    public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float tickDelta) {
         setMessage(getStyle().getText());
+        updateTooltip();
+        super.renderWidget(context, mouseX, mouseY, tickDelta);
         drawIcon(context, mouseX, mouseY, tickDelta);
-
-        int foreColor = getStyle().getColor();
-        if (!active) {
-            foreColor = 10526880;
-        } else if (isHovered()) {
-            foreColor = 16777120;
-        }
-        renderForeground(context, mc, mouseX, mouseY, foreColor | MathHelper.ceil(alpha * 255F) << 24);
     }
 
-    protected void renderBackground(DrawContext context, MinecraftClient mc, int mouseX, int mouseY) {
-        context.drawGuiTexture(TEXTURES.get(active, this.isSelected()), getX(), getY(), getWidth(), getHeight());
+    private void updateTooltip() {
+        getStyle().getTooltip().ifPresentOrElse(tooltip -> {
+            if (tooltip != prevTooltip) {
+                prevTooltip = tooltip;
+                setTooltip(tooltip.toTooltip(this));
+            }
+        }, () -> {
+            prevTooltip = null;
+            setTooltip(null);
+        });
     }
 
-    protected void drawIcon(DrawContext context, int mouseX, int mouseY, float partialTicks) {
+    protected void drawIcon(GuiGraphics context, int mouseX, int mouseY, float partialTicks) {
         if (getStyle().hasIcon()) {
             getStyle().getIcon().render(context, getX(), getY(), mouseX, mouseY, partialTicks);
         }
     }
 
-    protected void renderForeground(DrawContext context, MinecraftClient mc, int mouseX, int mouseY, int foreColor) {
-        drawMessage(context, mc.textRenderer, foreColor);
+    @Override
+    public void renderString(GuiGraphics context, Font font, int color) {
+        drawMessage(context, font, color);
     }
 
-    @Override
-    public void drawMessage(DrawContext context, TextRenderer textRenderer, int color) {
+    public void drawMessage(GuiGraphics context, Font font, int color) {
         Bounds bounds = getBounds();
         int left = getStyle().getIcon().getBounds().right();
-        drawScrollableText(context, textRenderer, getMessage(), bounds.left + left, bounds.top, bounds.right() - 2, bounds.bottom(), color);
+        Component message = getMessage();
+        int textY = bounds.top + (bounds.height - font.lineHeight) / 2;
+        context.drawString(font, message, bounds.left + left + 2, textY, color);
     }
 }

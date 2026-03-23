@@ -2,10 +2,9 @@ package com.minelittlepony.common.client.gui.element;
 
 import com.minelittlepony.common.client.gui.dimension.Bounds;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.ScreenRect;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 
 /**
  * A simple label for drawing text to a gui screen.
@@ -31,19 +30,14 @@ public class Label extends Button {
     public Bounds getBounds() {
         Bounds bounds = super.getBounds();
 
-        TextRenderer fonts = MinecraftClient.getInstance().textRenderer;
+        Font font = Minecraft.getInstance().font;
 
-        bounds.width = fonts.getWidth(getStyle().getText());
+        bounds.width = font.width(getStyle().getText());
         if (this.center) {
-            bounds.left = getX() - bounds.width/2;
+            bounds.left = super.getBounds().left - bounds.width / 2;
         }
 
         return bounds;
-    }
-
-    @Override
-    protected boolean isValidClickButton(int button) {
-        return false;
     }
 
     @Override
@@ -51,19 +45,14 @@ public class Label extends Button {
         return false;
     }
 
-    @Override
-    public ScreenRect getNavigationFocus() {
-        return ScreenRect.empty();
-    }
-
-    @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float partialTicks) {
-        int textY = (int)(getY() + MinecraftClient.getInstance().textRenderer.fontHeight/1.5F);
+    public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float partialTicks) {
+        Bounds bounds = getBounds();
+        int textY = (int)(bounds.top + Minecraft.getInstance().font.lineHeight / 1.5F);
 
         if (center) {
-            drawCenteredLabel(context, getStyle().getText(), getX(), textY, getStyle().getColor(), 0);
+            drawCenteredLabel(context, getStyle().getText(), bounds.left + bounds.width / 2, textY, getStyle().getColor(), 0);
         } else {
-            drawLabel(context, getStyle().getText(), getX(), textY, getStyle().getColor(), 0);
+            drawLabel(context, getStyle().getText(), bounds.left, textY, getStyle().getColor(), 0);
         }
     }
 }
